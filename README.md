@@ -3,7 +3,7 @@
 A Telegram **paper-trading only** spot-signal tracker. It never places real orders and never connects to an exchange account.
 
 ## Strategy and safeguards
-- Virtual starting balance: €50.
+- Virtual starting balance: €100.
 - Spot-only long positions; no shorts, leverage, exchange keys, or real orders.
 - Scans a small list of liquid Binance spot markets once per hour.
 - Uses hourly EMA trend, RSI, and volume confirmation for educational signals.
