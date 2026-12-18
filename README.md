@@ -15,8 +15,8 @@ Signals are experimental and are not financial advice or a promise of profit. A 
 
 ## GitHub setup
 1. Open **Settings → Secrets and variables → Actions → New repository secret**.
-2. Add `TELEGRAM_TOKEN` with the token from BotFather for `@CryptoSpotSignalsTestBot`. Never commit the token or paste it into chat.
-3. Add `TELEGRAM_CHAT_ID` with `@CryptoSignalauto` (the public channel username).
+2. Add the required secret `TELEGRAM_TOKEN` with the token from BotFather for `@CryptoSpotSignalsTestBot`. Never commit the token or paste it into chat.
+3. The destination is already set to `@CryptoSignalauto`; no channel secret is required.
 4. In **Settings → Actions → General → Workflow permissions**, allow read and write permissions so the workflow can save the paper-trading log.
 5. The workflow runs hourly and can also be started manually from **Actions → CryptoSignalauto Paper Trading → Run workflow**.
 
