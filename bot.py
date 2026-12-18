@@ -135,7 +135,7 @@ def analyse(symbol):
 
 def send_telegram(message):
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "@CryptoSignalauto").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or "@CryptoSignalauto"
     if not token:
         raise RuntimeError("Missing TELEGRAM_TOKEN GitHub secret")
     response = SESSION.post(
