@@ -9,8 +9,18 @@ import requests
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("cryptosignalauto")
 
-BASE_URL = "https://api.binance.com"
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "LINKUSDT"]
+BASE_URL = "https://api.kraken.com"
+SYMBOLS = ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "LINK"]
+BASE_ALIASES = {
+    "BTC": {"XBT", "BTC"},
+    "ETH": {"ETH"},
+    "SOL": {"SOL"},
+    "BNB": {"BNB"},
+    "XRP": {"XRP"},
+    "ADA": {"ADA"},
+    "DOGE": {"XDG", "DOGE"},
+    "LINK": {"LINK"},
+}
 STATE_PATH = "data/state.json"
 STARTING_BALANCE_EUR = 100.0
 MAX_HOLD_HOURS = 24
@@ -18,8 +28,9 @@ POSITION_FRACTION = 0.40
 STOP_PCT = 0.018
 TARGET_PCT = 0.036
 FEE_RATE = 0.001
-TIMEOUT = 15
+TIMEOUT = 20
 SESSION = requests.Session()
+SESSION.headers.update({"User-Agent": "CryptoSignalauto-PaperBot/1.0"})
 
 
 def utc_now():
@@ -35,17 +46,20 @@ def load_state():
     if not os.path.exists(STATE_PATH):
         return {
             "balance_eur": STARTING_BALANCE_EUR,
+            "starting_balance_eur": STARTING_BALANCE_EUR,
             "positions": {},
             "trades": [],
             "last_daily_summary": None,
             "created_at": iso_now(),
+            "data_source": "Kraken public spot API",
         }
     with open(STATE_PATH, "r", encoding="utf-8") as f:
         state = json.load(f)
-    state.setdefault("balance_eur", STARTING_BALANCE_EUR)
+    state.setdefault("starting_balance_eur", STARTING_BALANCE_EUR)
     state.setdefault("positions", {})
     state.setdefault("trades", [])
     state.setdefault("last_daily_summary", None)
+    state.setdefault("data_source", "Kraken public spot API")
     return state
 
 
@@ -60,22 +74,46 @@ def save_state(state):
 def get_json(path, params=None):
     response = SESSION.get(BASE_URL + path, params=params, timeout=TIMEOUT)
     response.raise_for_status()
-    return response.json()
+    payload = response.json()
+    errors = payload.get("error", [])
+    if errors:
+        raise RuntimeError("Kraken API error: " + "; ".join(errors))
+    return payload.get("result", {})
 
 
-def get_eurusdt():
-    # Binance EURUSDT is USDT per EUR; invert to convert USDT values to EUR.
-    price = float(get_json("/api/v3/ticker/price", {"symbol": "EURUSDT"})["price"])
-    if price <= 0:
-        raise ValueError("Invalid EURUSDT conversion rate")
-    return price
+def get_eur_spot_pairs():
+    """Find supported EUR spot markets from Kraken's live AssetPairs catalogue."""
+    markets = get_json("/0/public/AssetPairs")
+    pairs = {}
+    for market in markets.values():
+        wsname = market.get("wsname", "")
+        if "/" not in wsname:
+            continue
+        base, quote = wsname.split("/", 1)
+        if quote != "EUR":
+            continue
+        for symbol, aliases in BASE_ALIASES.items():
+            if base in aliases and symbol not in pairs:
+                pair = market.get("altname") or wsname.replace("/", "")
+                pairs[symbol] = pair
+    return pairs
 
 
-def get_candles(symbol):
-    rows = get_json("/api/v3/klines", {"symbol": symbol, "interval": "1h", "limit": 80})
+def get_candles(pair):
+    result = get_json("/0/public/OHLC", {"pair": pair, "interval": 60})
+    result_keys = [key for key in result if key != "last"]
+    if not result_keys:
+        raise RuntimeError(f"Kraken returned no OHLC data for {pair}")
+    rows = result[result_keys[0]]
+    # Kraken includes the currently forming candle as the final row.
+    completed_rows = rows[:-1]
     return [
-        {"close": float(row[4]), "volume": float(row[5]), "close_time": int(row[6])}
-        for row in rows[:-1]  # Ignore the still-forming hourly candle.
+        {
+            "close": float(row[4]),
+            "volume": float(row[6]),
+            "close_time": int(float(row[0]) + 3600),
+        }
+        for row in completed_rows
     ]
 
 
@@ -103,9 +141,10 @@ def rsi(values, period=14):
     return 100.0 - (100.0 / (1.0 + rs))
 
 
-def analyse(symbol):
-    candles = get_candles(symbol)
+def analyse(symbol, pair):
+    candles = get_candles(pair)
     if len(candles) < 55:
+        log.warning("Not enough completed hourly candles for %s", symbol)
         return None
     closes = [c["close"] for c in candles]
     volumes = [c["volume"] for c in candles]
@@ -122,7 +161,13 @@ def analyse(symbol):
         return None
     crossed_up = fast_prev <= slow_prev and fast_now > slow_now
     crossed_down = fast_prev >= slow_prev and fast_now < slow_now
-    entry = crossed_up and price > trend and 50 <= current_rsi <= 68 and current_volume > avg_volume * 1.10
+    entry = (
+        crossed_up
+        and price > trend
+        and 50 <= current_rsi <= 68
+        and avg_volume > 0
+        and current_volume > avg_volume * 1.10
+    )
     return {
         "price": price,
         "rsi": current_rsi,
@@ -150,12 +195,11 @@ def send_telegram(message):
     return payload
 
 
-def open_position(state, symbol, signal, eur_usdt):
+def open_position(state, symbol, signal):
     balance = float(state["balance_eur"])
     stake_eur = balance * POSITION_FRACTION
     entry_price = signal["price"]
-    stake_usdt = stake_eur * eur_usdt
-    quantity = stake_usdt / entry_price
+    quantity = stake_eur / entry_price
     position = {
         "symbol": symbol,
         "entry_price": entry_price,
@@ -169,25 +213,26 @@ def open_position(state, symbol, signal, eur_usdt):
     state["positions"][symbol] = position
     message = (
         "🟢 PAPER SPOT ENTRY\n"
-        f"Asset: {symbol}\n"
-        f"Entry: {entry_price:.8g} USDT\n"
+        f"Asset: {symbol}/EUR\n"
+        f"Entry: €{entry_price:.8g}\n"
         f"Virtual allocation: €{stake_eur:.2f} of €{balance:.2f}\n"
-        f"Stop: {position['stop_price']:.8g} USDT ({STOP_PCT*100:.1f}%)\n"
-        f"Target: {position['target_price']:.8g} USDT (+{TARGET_PCT*100:.1f}%)\n"
+        f"Stop reference: €{position['stop_price']:.8g} (-{STOP_PCT*100:.1f}%)\n"
+        f"Target reference: €{position['target_price']:.8g} (+{TARGET_PCT*100:.1f}%)\n"
         f"RSI(14): {signal['rsi']:.1f}\n"
-        "Mode: SIMULATION ONLY — no real order."
+        "Data: Kraken public spot market data\n"
+        "SIMULATION ONLY — no real order."
     )
     send_telegram(message)
     log.info("Opened paper position %s", symbol)
 
 
-def close_position(state, symbol, position, exit_price, reason, eur_usdt):
+def close_position(state, symbol, position, exit_price, reason):
     quantity = float(position["quantity"])
     entry_price = float(position["entry_price"])
     stake_eur = float(position["stake_eur"])
-    gross_pnl_eur = quantity * (exit_price - entry_price) / eur_usdt
+    gross_pnl_eur = quantity * (exit_price - entry_price)
     entry_fee = stake_eur * FEE_RATE
-    exit_value_eur = quantity * exit_price / eur_usdt
+    exit_value_eur = quantity * exit_price
     exit_fee = exit_value_eur * FEE_RATE
     net_pnl_eur = gross_pnl_eur - entry_fee - exit_fee
     state["balance_eur"] = round(float(state["balance_eur"]) + net_pnl_eur, 4)
@@ -205,18 +250,18 @@ def close_position(state, symbol, position, exit_price, reason, eur_usdt):
     result_emoji = "🟢" if net_pnl_eur >= 0 else "🔴"
     send_telegram(
         f"{result_emoji} PAPER SPOT EXIT\n"
-        f"Asset: {symbol}\n"
-        f"Entry: {entry_price:.8g} USDT\n"
-        f"Exit: {exit_price:.8g} USDT\n"
+        f"Asset: {symbol}/EUR\n"
+        f"Entry: €{entry_price:.8g}\n"
+        f"Exit: €{exit_price:.8g}\n"
         f"Reason: {reason}\n"
         f"Net result (estimated fees included): €{net_pnl_eur:+.2f}\n"
         f"Virtual balance: €{state['balance_eur']:.2f}\n"
-        "Simulation only."
+        "Kraken market data | Simulation only."
     )
     log.info("Closed %s: %+.2f EUR (%s)", symbol, net_pnl_eur, reason)
 
 
-def manage_positions(state, analyses, eur_usdt):
+def manage_positions(state, analyses):
     for symbol, position in list(state["positions"].items()):
         signal = analyses.get(symbol)
         if not signal:
@@ -226,15 +271,15 @@ def manage_positions(state, analyses, eur_usdt):
         age_hours = (utc_now() - opened).total_seconds() / 3600
         reason = None
         if price <= float(position["stop_price"]):
-            reason = "Stop-loss reached"
+            reason = "Stop reference reached"
         elif price >= float(position["target_price"]):
-            reason = "Take-profit reached"
+            reason = "Target reference reached"
         elif age_hours >= MAX_HOLD_HOURS:
             reason = "24-hour time limit"
         elif signal["bearish_cross"]:
             reason = "Bearish EMA crossover"
         if reason:
-            close_position(state, symbol, position, price, reason, eur_usdt)
+            close_position(state, symbol, position, price, reason)
 
 
 def maybe_daily_summary(state):
@@ -248,6 +293,8 @@ def maybe_daily_summary(state):
     message = (
         "📊 DAILY PAPER-TRADING REPORT\n"
         f"Date (UTC): {today}\n"
+        f"Data source: Kraken public spot API\n"
+        f"Virtual starting balance: €{STARTING_BALANCE_EUR:.2f}\n"
         f"Virtual balance: €{float(state['balance_eur']):.2f}\n"
         f"Open positions: {len(state['positions'])}\n"
         f"Closed trades today: {len(closed_today)} | Wins: {wins}\n"
@@ -263,32 +310,39 @@ def main():
     if not os.environ.get("TELEGRAM_TOKEN"):
         raise RuntimeError("Set TELEGRAM_TOKEN in GitHub Actions secrets")
     state = load_state()
-    eur_usdt = get_eurusdt()
+    pairs = get_eur_spot_pairs()
+    available_symbols = [symbol for symbol in SYMBOLS if symbol in pairs]
+    if not available_symbols:
+        raise RuntimeError("Kraken returned no matching EUR spot pairs")
+
     analyses = {}
-    for symbol in SYMBOLS:
+    for symbol in available_symbols:
         try:
-            result = analyse(symbol)
+            result = analyse(symbol, pairs[symbol])
             if result:
                 analyses[symbol] = result
+                log.info("Kraken %s/EUR close: %.8g EUR", symbol, result["price"])
         except Exception as exc:
-            log.warning("Could not analyse %s: %s", symbol, exc)
-        time.sleep(0.15)
+            log.warning("Could not analyse %s on Kraken: %s", symbol, exc)
+        time.sleep(0.20)
 
-    manage_positions(state, analyses, eur_usdt)
+    if not analyses:
+        raise RuntimeError("Kraken returned no usable hourly market data")
+    manage_positions(state, analyses)
 
-    # Keep one open position at a time to make the small virtual account easier to audit.
+    # Keep one open paper position at a time for easier auditability.
     if not state["positions"]:
-        for symbol in SYMBOLS:
+        for symbol in available_symbols:
             signal = analyses.get(symbol)
             if signal and signal["entry"]:
-                open_position(state, symbol, signal, eur_usdt)
+                open_position(state, symbol, signal)
                 break
 
     maybe_daily_summary(state)
     save_state(state)
     log.info(
-        "Run complete. Balance EUR %.2f; open positions %d; closed trades %d",
-        state["balance_eur"], len(state["positions"]), len(state["trades"])
+        "Run complete. Source Kraken; balance EUR %.2f; open positions %d; closed trades %d; pairs scanned %d",
+        state["balance_eur"], len(state["positions"]), len(state["trades"]), len(analyses)
     )
 
 
