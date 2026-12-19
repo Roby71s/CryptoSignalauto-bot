@@ -193,8 +193,17 @@ def analyse(symbol, pair):
     volume_ok = avg_volume > 0 and current_volume > avg_volume * 1.10
     entry = crossed_up and above_trend and rsi_ok and volume_ok
 
-    # Trade-side flow is diagnostic only; entry rules remain unchanged.
-    trade_flow = get_trade_flow(pair)
+    # Trade-side flow is diagnostic only; a flow-data outage must not block price analysis.
+    try:
+        trade_flow = get_trade_flow(pair)
+    except Exception as exc:
+        log.warning("Could not retrieve buy/sell trade flow for %s: %s", symbol, exc)
+        trade_flow = {
+            "buy_volume_eur": 0.0, "sell_volume_eur": 0.0,
+            "buy_sell_ratio": None, "trade_count": 0,
+            "sample_minutes": 0.0, "sample_complete": False,
+            "buy_share_pct": None,
+        }
     log.info(
         "Signal check %s: crossed_up=%s above_trend=%s RSI=%.1f rsi_ok=%s "
         "candle_volume=%.3fx average volume volume_ok=%s "
