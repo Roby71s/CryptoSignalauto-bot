@@ -117,6 +117,33 @@ def get_candles(pair):
     ]
 
 
+def get_trade_flow(pair):
+    """Summarise the latest Kraken trades and disclose the sampled time window."""
+    result = get_json("/0/public/Trades", {"pair": pair})
+    keys = [key for key in result if key != "last"]
+    if not keys:
+        raise RuntimeError(f"Kraken returned no recent trades for {pair}")
+    trades = result[keys[0]]
+    cutoff = time.time() - 3600
+    recent = [t for t in trades if float(t[2]) >= cutoff]
+    buy_eur = sum(float(t[0]) * float(t[1]) for t in recent if t[3] == "b")
+    sell_eur = sum(float(t[0]) * float(t[1]) for t in recent if t[3] == "s")
+    oldest_age_minutes = (
+        max(0.0, (time.time() - min(float(t[2]) for t in trades)) / 60)
+        if trades else 0.0
+    )
+    total = buy_eur + sell_eur
+    return {
+        "buy_volume_eur": buy_eur,
+        "sell_volume_eur": sell_eur,
+        "buy_sell_ratio": (buy_eur / sell_eur) if sell_eur > 0 else None,
+        "trade_count": len(recent),
+        "sample_minutes": min(60.0, oldest_age_minutes),
+        "sample_complete": oldest_age_minutes >= 60.0,
+        "buy_share_pct": (buy_eur / total * 100) if total > 0 else None,
+    }
+
+
 def ema(values, period):
     if len(values) < period:
         return None
@@ -166,16 +193,22 @@ def analyse(symbol, pair):
     volume_ok = avg_volume > 0 and current_volume > avg_volume * 1.10
     entry = crossed_up and above_trend and rsi_ok and volume_ok
 
-    # Diagnostic only: keep the original conservative entry rules unchanged.
+    # Trade-side flow is diagnostic only; entry rules remain unchanged.
+    trade_flow = get_trade_flow(pair)
     log.info(
         "Signal check %s: crossed_up=%s above_trend=%s RSI=%.1f rsi_ok=%s "
-        "volume=%.3fx average volume volume_ok=%s entry=%s",
+        "candle_volume=%.3fx average volume volume_ok=%s "
+        "recent_trades_buy_EUR=%.2f sell_EUR=%.2f buy_share=%s%% "
+        "sample_minutes=%.1f sample_complete=%s entry=%s",
         symbol, crossed_up, above_trend, current_rsi, rsi_ok,
         (current_volume / avg_volume) if avg_volume > 0 else 0.0,
-        volume_ok, entry
+        volume_ok, trade_flow["buy_volume_eur"], trade_flow["sell_volume_eur"],
+        f'{trade_flow["buy_share_pct"]:.1f}' if trade_flow["buy_share_pct"] is not None else "n/a",
+        trade_flow["sample_minutes"], trade_flow["sample_complete"], entry
     )
     return {
         "price": price,
+        "trade_flow": trade_flow,
         "rsi": current_rsi,
         "ema_fast": fast_now,
         "ema_slow": slow_now,
