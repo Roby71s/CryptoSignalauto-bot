@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -233,7 +234,7 @@ def send_telegram(message):
         raise RuntimeError("Missing TELEGRAM_TOKEN GitHub secret")
     response = SESSION.post(
         f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
+        json={"chat_id": chat_id, "text": message, "parse_mode": "HTML", "disable_web_page_preview": True},
         timeout=TIMEOUT,
     )
     response.raise_for_status()
@@ -259,16 +260,29 @@ def open_position(state, symbol, signal):
         "entry_rsi": signal["rsi"],
     }
     state["positions"][symbol] = position
+    flow = signal.get("trade_flow") or {}
+    buy_share = flow.get("buy_share_pct")
+    flow_line = (
+        f"🟢 Buy flow: €{flow.get('buy_volume_eur', 0):,.0f}  |  "
+        f"🔴 Sell flow: €{flow.get('sell_volume_eur', 0):,.0f}\n"
+        f"Buy share: {buy_share:.1f}%  |  Trades: {flow.get('trade_count', 0)}"
+        if buy_share is not None else "Trade flow: temporarily unavailable"
+    )
     message = (
-        "🟢 PAPER SPOT ENTRY\n"
-        f"Asset: {symbol}/EUR\n"
-        f"Entry: €{entry_price:.8g}\n"
-        f"Virtual allocation: €{stake_eur:.2f} of €{balance:.2f}\n"
-        f"Stop reference: €{position['stop_price']:.8g} (-{STOP_PCT*100:.1f}%)\n"
-        f"Target reference: €{position['target_price']:.8g} (+{TARGET_PCT*100:.1f}%)\n"
-        f"RSI(14): {signal['rsi']:.1f}\n"
-        "Data: Kraken public spot market data\n"
-        "SIMULATION ONLY — no real order."
+        "🟢 <b>PAPER SPOT — ENTRY SIGNAL</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"🪙 <b>{symbol}/EUR</b>\n"
+        f"💶 Entry price: <b>€{entry_price:.8g}</b>\n"
+        f"📦 Virtual allocation: <b>€{stake_eur:.2f}</b> / €{balance:.2f}\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"🛑 Stop reference: €{position['stop_price']:.8g} (-{STOP_PCT*100:.1f}%)\n"
+        f"🎯 Target reference: €{position['target_price']:.8g} (+{TARGET_PCT*100:.1f}%)\n"
+        f"📈 RSI (14): {signal['rsi']:.1f}\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"<b>MARKET FLOW · RECENT TRADES</b>\n{flow_line}\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "📡 Source: Kraken public spot data\n"
+        "🧪 <b>SIMULATION ONLY</b> · No real orders"
     )
     send_telegram(message)
     log.info("Opened paper position %s", symbol)
@@ -297,14 +311,16 @@ def close_position(state, symbol, position, exit_price, reason):
     del state["positions"][symbol]
     result_emoji = "🟢" if net_pnl_eur >= 0 else "🔴"
     send_telegram(
-        f"{result_emoji} PAPER SPOT EXIT\n"
-        f"Asset: {symbol}/EUR\n"
-        f"Entry: €{entry_price:.8g}\n"
-        f"Exit: €{exit_price:.8g}\n"
-        f"Reason: {reason}\n"
-        f"Net result (estimated fees included): €{net_pnl_eur:+.2f}\n"
-        f"Virtual balance: €{state['balance_eur']:.2f}\n"
-        "Kraken market data | Simulation only."
+        f"{result_emoji} <b>PAPER SPOT — POSITION CLOSED</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        f"🪙 <b>{symbol}/EUR</b>\\n"
+        f"↗️ Entry: €{entry_price:.8g}\\n"
+        f"↘️ Exit: €{exit_price:.8g}\\n"
+        f"📌 Reason: {html.escape(reason)}\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        f"💰 Net result: <b>€{net_pnl_eur:+.2f}</b> (fees estimated)\\n"
+        f"🏦 Virtual balance: <b>€{state['balance_eur']:.2f}</b>\\n"
+        "🧪 Simulation only · No real orders"
     )
     log.info("Closed %s: %+.2f EUR (%s)", symbol, net_pnl_eur, reason)
 
@@ -339,16 +355,22 @@ def maybe_daily_summary(state):
     pnl_today = sum(float(t.get("net_pnl_eur", 0)) for t in closed_today)
     wins = sum(1 for t in closed_today if float(t.get("net_pnl_eur", 0)) > 0)
     message = (
-        "📊 DAILY PAPER-TRADING REPORT\n"
-        f"Date (UTC): {today}\n"
-        f"Data source: Kraken public spot API\n"
-        f"Virtual starting balance: €{STARTING_BALANCE_EUR:.2f}\n"
-        f"Virtual balance: €{float(state['balance_eur']):.2f}\n"
-        f"Open positions: {len(state['positions'])}\n"
-        f"Closed trades today: {len(closed_today)} | Wins: {wins}\n"
-        f"Today's realized P&L: €{pnl_today:+.2f}\n"
-        f"Total closed trades: {len(trades)}\n"
-        "Spot simulation only — no real orders."
+        "📊 <b>DAILY PERFORMANCE REPORT</b>\\n"
+        f"<i>{today} · UTC</i>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "💼 <b>VIRTUAL ACCOUNT</b>\\n"
+        f"Starting balance: €{STARTING_BALANCE_EUR:.2f}\\n"
+        f"Current balance: <b>€{float(state['balance_eur']):.2f}</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "📈 <b>TRADING ACTIVITY</b>\\n"
+        f"Open positions: {len(state['positions'])}\\n"
+        f"Trades closed today: {len(closed_today)}\\n"
+        f"Winning trades today: {wins}\\n"
+        f"Today's realized P&L: <b>€{pnl_today:+.2f}</b>\\n"
+        f"All-time closed trades: {len(trades)}\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "📡 Market data: Kraken · Spot only\\n"
+        "🧪 <b>SIMULATION ONLY</b> · No real orders"
     )
     send_telegram(message)
     state["last_daily_summary"] = today
