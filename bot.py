@@ -161,12 +161,18 @@ def analyse(symbol, pair):
         return None
     crossed_up = fast_prev <= slow_prev and fast_now > slow_now
     crossed_down = fast_prev >= slow_prev and fast_now < slow_now
-    entry = (
-        crossed_up
-        and price > trend
-        and 50 <= current_rsi <= 68
-        and avg_volume > 0
-        and current_volume > avg_volume * 1.10
+    above_trend = price > trend
+    rsi_ok = 50 <= current_rsi <= 68
+    volume_ok = avg_volume > 0 and current_volume > avg_volume * 1.10
+    entry = crossed_up and above_trend and rsi_ok and volume_ok
+
+    # Diagnostic only: keep the original conservative entry rules unchanged.
+    log.info(
+        "Signal check %s: crossed_up=%s above_trend=%s RSI=%.1f rsi_ok=%s "
+        "volume=%.3fx average volume volume_ok=%s entry=%s",
+        symbol, crossed_up, above_trend, current_rsi, rsi_ok,
+        (current_volume / avg_volume) if avg_volume > 0 else 0.0,
+        volume_ok, entry
     )
     return {
         "price": price,
