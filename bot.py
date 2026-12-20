@@ -59,6 +59,15 @@ def load_state():
     state.setdefault("starting_balance_eur", STARTING_BALANCE_EUR)
     state.setdefault("positions", {})
     state.setdefault("trades", [])
+    existing_ids = [
+        int(item.get("trade_id", 0))
+        for item in list(state["positions"].values()) + list(state["trades"])
+        if item.get("trade_id") is not None
+    ]
+    state.setdefault("next_trade_id", max(existing_ids, default=0) + 1)
+    state["next_trade_id"] = max(
+        int(state["next_trade_id"]), max(existing_ids, default=0) + 1
+    )
     state.setdefault("last_daily_summary", None)
     state.setdefault("data_source", "Kraken public spot API")
     return state
@@ -249,7 +258,10 @@ def open_position(state, symbol, signal):
     stake_eur = balance * POSITION_FRACTION
     entry_price = signal["price"]
     quantity = stake_eur / entry_price
+    trade_id = int(state.get("next_trade_id", 1))
+    state["next_trade_id"] = trade_id + 1
     position = {
+        "trade_id": trade_id,
         "symbol": symbol,
         "entry_price": entry_price,
         "quantity": quantity,
@@ -274,7 +286,7 @@ def open_position(state, symbol, signal):
     )
     sample_text = f"Observation window: approximately {flow.get('sample_minutes', 0):.0f} minutes."
     message = (
-        "🟢 <b>NEW PAPER SPOT TRADE</b>\\n"
+        f"🟢 <b>NEW PAPER SPOT TRADE · #{trade_id:03d}</b>\\n"
         "━━━━━━━━━━━━━━━━━━\\n"
         f"🪙 <b>{symbol}/EUR</b> · Simulated buy\\n"
         f"💶 <b>Entry price:</b> €{entry_price:.8g}\\n"
@@ -320,6 +332,7 @@ def close_position(state, symbol, position, exit_price, reason):
     exit_fee = exit_value_eur * FEE_RATE
     net_pnl_eur = gross_pnl_eur - entry_fee - exit_fee
     state["balance_eur"] = round(float(state["balance_eur"]) + net_pnl_eur, 4)
+    trade_id = int(position.get("trade_id", 0))
     trade = {
         **position,
         "exit_price": exit_price,
@@ -340,7 +353,7 @@ def close_position(state, symbol, position, exit_price, reason):
         "Bearish EMA crossover": "The moving averages indicated a possible shift in momentum to the downside.",
     }.get(reason, "The position was closed according to the bot's automated rules.")
     send_telegram(
-        f"{result_emoji} <b>PAPER SPOT TRADE CLOSED</b>\\n"
+        f"{result_emoji} <b>PAPER SPOT TRADE CLOSED · #{trade_id:03d}</b>\\n"
         "━━━━━━━━━━━━━━━━━━\\n"
         f"🪙 <b>{symbol}/EUR</b>\\n"
         f"• Entry price: €{entry_price:.8g}\\n"
