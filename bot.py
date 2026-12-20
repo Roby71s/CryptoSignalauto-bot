@@ -268,21 +268,43 @@ def open_position(state, symbol, signal):
         f"Buy share: {buy_share:.1f}%  |  Trades: {flow.get('trade_count', 0)}"
         if buy_share is not None else "Trade flow: temporarily unavailable"
     )
+    buy_share_text = (
+        f"{buy_share:.1f}% of the recent traded volume was on the buy side."
+        if buy_share is not None else "Buy/sell flow data is temporarily unavailable."
+    )
+    sample_text = f"Observation window: approximately {flow.get('sample_minutes', 0):.0f} minutes."
     message = (
-        "🟢 <b>PAPER SPOT — ENTRY SIGNAL</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"🪙 <b>{symbol}/EUR</b>\n"
-        f"💶 Entry price: <b>€{entry_price:.8g}</b>\n"
-        f"📦 Virtual allocation: <b>€{stake_eur:.2f}</b> / €{balance:.2f}\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"🛑 Stop reference: €{position['stop_price']:.8g} (-{STOP_PCT*100:.1f}%)\n"
-        f"🎯 Target reference: €{position['target_price']:.8g} (+{TARGET_PCT*100:.1f}%)\n"
-        f"📈 RSI (14): {signal['rsi']:.1f}\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"<b>MARKET FLOW · RECENT TRADES</b>\n{flow_line}\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        "📡 Source: Kraken public spot data\n"
-        "🧪 <b>SIMULATION ONLY</b> · No real orders"
+        "🟢 <b>NEW PAPER SPOT TRADE</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        f"🪙 <b>{symbol}/EUR</b> · Simulated buy\\n"
+        f"💶 <b>Entry price:</b> €{entry_price:.8g}\\n"
+        "The market price recorded when the simulated position was opened.\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "💼 <b>VIRTUAL ACCOUNT</b>\\n"
+        f"• Account balance before entry: €{balance:.2f}\\n"
+        f"• Amount allocated to this trade: <b>€{stake_eur:.2f}</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "🎯 <b>TARGET & RISK LEVELS</b>\\n"
+        f"• Target price: <b>€{position['target_price']:.8g}</b> (+{TARGET_PCT*100:.1f}%)\\n"
+        "  The bot will close the simulated trade if this level is reached.\\n"
+        f"• Stop level: <b>€{position['stop_price']:.8g}</b> (-{STOP_PCT*100:.1f}%)\\n"
+        "  This is the level used to limit the simulated loss.\\n"
+        "These are reference levels; the actual simulated exit price may differ.\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "🔎 <b>WHY DID THE BOT OPEN THIS TRADE?</b>\\n"
+        f"• RSI (14): <b>{signal['rsi']:.1f}</b> — a momentum indicator. A reading above 50 can indicate positive recent momentum, but it does not guarantee a price rise.\\n"
+        "• The bot detected a bullish moving-average crossover, price above its trend average, and hourly volume above its recent average.\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "🌊 <b>RECENT BUY & SELL ACTIVITY</b>\\n"
+        f"{flow_line}\\n"
+        f"{buy_share_text} {sample_text}\\n"
+        "This describes observed trades; it cannot predict the next price move on its own.\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "💡 <b>IN SIMPLE TERMS</b>\\n"
+        "The bot found several positive technical conditions and opened a virtual position. It will now monitor the price for the target, stop level, or another exit condition.\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "📡 Data source: Kraken public spot data\\n"
+        "🧪 <b>SIMULATION ONLY</b> · No real orders or money involved"
     )
     send_telegram(message)
     log.info("Opened paper position %s", symbol)
@@ -310,17 +332,29 @@ def close_position(state, symbol, position, exit_price, reason):
     state["trades"].append(trade)
     del state["positions"][symbol]
     result_emoji = "🟢" if net_pnl_eur >= 0 else "🔴"
+    result_pct = (net_pnl_eur / stake_eur * 100) if stake_eur else 0.0
+    reason_explanation = {
+        "Stop reference reached": "The price reached the stop level set by the strategy.",
+        "Target reference reached": "The price reached the target level set by the strategy.",
+        "24-hour time limit": "The position reached the maximum holding period of 24 hours.",
+        "Bearish EMA crossover": "The moving averages indicated a possible shift in momentum to the downside.",
+    }.get(reason, "The position was closed according to the bot's automated rules.")
     send_telegram(
-        f"{result_emoji} <b>PAPER SPOT — POSITION CLOSED</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"🪙 <b>{symbol}/EUR</b>\n"
-        f"↗️ Entry: €{entry_price:.8g}\n"
-        f"↘️ Exit: €{exit_price:.8g}\n"
-        f"📌 Reason: {html.escape(reason)}\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"💰 Net result: <b>€{net_pnl_eur:+.2f}</b> (fees estimated)\n"
-        f"🏦 Virtual balance: <b>€{state['balance_eur']:.2f}</b>\n"
-        "🧪 Simulation only · No real orders"
+        f"{result_emoji} <b>PAPER SPOT TRADE CLOSED</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        f"🪙 <b>{symbol}/EUR</b>\\n"
+        f"• Entry price: €{entry_price:.8g}\\n"
+        f"• Exit price: €{exit_price:.8g}\\n"
+        f"• Closing reason: <b>{html.escape(reason)}</b>\\n"
+        f"{reason_explanation}\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "📊 <b>SIMULATION RESULT</b>\\n"
+        f"• Estimated net result: <b>€{net_pnl_eur:+.2f} ({result_pct:+.2f}%)</b>\\n"
+        f"• Estimated fees: €{entry_fee + exit_fee:.2f}\\n"
+        f"• Updated virtual balance: <b>€{state['balance_eur']:.2f}</b>\\n"
+        "━━━━━━━━━━━━━━━━━━\\n"
+        "This is an estimate based on recorded prices and assumed fees. A real execution could produce a different result.\\n"
+        "🧪 <b>SIMULATION ONLY</b> · No real orders or money involved"
     )
     log.info("Closed %s: %+.2f EUR (%s)", symbol, net_pnl_eur, reason)
 
