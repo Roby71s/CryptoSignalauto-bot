@@ -1,8 +1,9 @@
 {
-  "balance_eur": 100,
+  "balance_eur": 99.0895,
   "starting_balance_eur": 100,
-  "positions": {
-    "BNB": {
+  "positions": {},
+  "trades": [
+    {
       "symbol": "BNB",
       "entry_price": 427.73,
       "quantity": 0.09351693825544151,
@@ -11,10 +12,15 @@
       "target_price": 443.12828,
       "opened_at": "2026-12-20T14:25:07.312378+00:00",
       "entry_rsi": 56.497948016416004,
-      "trade_id": 1
+      "trade_id": 1,
+      "exit_price": 418.84,
+      "closed_at": "2026-12-20T23:27:14.625901+00:00",
+      "reason": "Stop reference reached",
+      "gross_pnl_eur": -0.8314,
+      "fees_eur": 0.0792,
+      "net_pnl_eur": -0.9105
     }
-  },
-  "trades": [],
+  ],
   "last_daily_summary": "2026-12-20",
   "created_at": "2026-12-18T14:39:45.650006+00:00",
   "data_source": "Kraken public spot API",
