@@ -29,6 +29,14 @@ POSITION_FRACTION = 0.40
 STOP_PCT = 0.018
 TARGET_PCT = 0.036
 FEE_RATE = 0.001
+EMA_FAST = 9
+EMA_SLOW = 21
+TREND_EMA = 50
+RSI_MIN = 50
+RSI_MAX = 68
+VOLUME_MULTIPLIER = 1.10
+BOT_ID = "BOT1"
+BOT_NAME = "Conservative"
 TIMEOUT = 20
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": "CryptoSignalauto-PaperBot/1.0"})
@@ -185,11 +193,11 @@ def analyse(symbol, pair):
         return None
     closes = [c["close"] for c in candles]
     volumes = [c["volume"] for c in candles]
-    fast_now = ema(closes[-40:], 9)
-    slow_now = ema(closes[-50:], 21)
-    fast_prev = ema(closes[:-1][-40:], 9)
-    slow_prev = ema(closes[:-1][-50:], 21)
-    trend = ema(closes[-70:], 50)
+    fast_now = ema(closes[-max(EMA_FAST * 3, 40):], EMA_FAST)
+    slow_now = ema(closes[-max(EMA_SLOW * 3, 50):], EMA_SLOW)
+    fast_prev = ema(closes[:-1][-max(EMA_FAST * 3, 40):], EMA_FAST)
+    slow_prev = ema(closes[:-1][-max(EMA_SLOW * 3, 50):], EMA_SLOW)
+    trend = ema(closes[-max(TREND_EMA + 20, 70):], TREND_EMA)
     current_rsi = rsi(closes)
     avg_volume = sum(volumes[-21:-1]) / 20
     current_volume = volumes[-1]
@@ -199,8 +207,8 @@ def analyse(symbol, pair):
     crossed_up = fast_prev <= slow_prev and fast_now > slow_now
     crossed_down = fast_prev >= slow_prev and fast_now < slow_now
     above_trend = price > trend
-    rsi_ok = 50 <= current_rsi <= 68
-    volume_ok = avg_volume > 0 and current_volume > avg_volume * 1.10
+    rsi_ok = RSI_MIN <= current_rsi <= RSI_MAX
+    volume_ok = avg_volume > 0 and current_volume > avg_volume * VOLUME_MULTIPLIER
     entry = crossed_up and above_trend and rsi_ok and volume_ok
 
     # Trade-side flow is diagnostic only; a flow-data outage must not block price analysis.
@@ -286,7 +294,7 @@ def open_position(state, symbol, signal):
     )
     sample_text = f"Observation window: approximately {flow.get('sample_minutes', 0):.0f} minutes."
     message = (
-        f"🟢 <b>NEW PAPER SPOT TRADE · #{trade_id:03d}</b>\\n"
+        f"🟢 <b>{BOT_ID}-{trade_id:03d} · NEW PAPER SPOT TRADE</b>\\n"
         "━━━━━━━━━━━━━━━━━━\\n"
         f"🪙 <b>{symbol}/EUR</b> · Simulated buy\\n"
         f"💶 <b>Entry price:</b> €{entry_price:.8g}\\n"
@@ -349,11 +357,11 @@ def close_position(state, symbol, position, exit_price, reason):
     reason_explanation = {
         "Stop reference reached": "The price reached the stop level set by the strategy.",
         "Target reference reached": "The price reached the target level set by the strategy.",
-        "24-hour time limit": "The position reached the maximum holding period of 24 hours.",
+        f"{MAX_HOLD_HOURS}-hour time limit": f"The position reached the maximum holding period of {MAX_HOLD_HOURS} hours.",
         "Bearish EMA crossover": "The moving averages indicated a possible shift in momentum to the downside.",
     }.get(reason, "The position was closed according to the bot's automated rules.")
     send_telegram(
-        f"{result_emoji} <b>PAPER SPOT TRADE CLOSED · #{trade_id:03d}</b>\\n"
+        f"{result_emoji} <b>{BOT_ID}-{trade_id:03d} · PAPER TRADE CLOSED</b>\\n"
         "━━━━━━━━━━━━━━━━━━\\n"
         f"🪙 <b>{symbol}/EUR</b>\\n"
         f"• Entry price: €{entry_price:.8g}\\n"
@@ -386,7 +394,7 @@ def manage_positions(state, analyses):
         elif price >= float(position["target_price"]):
             reason = "Target reference reached"
         elif age_hours >= MAX_HOLD_HOURS:
-            reason = "24-hour time limit"
+            reason = f"{MAX_HOLD_HOURS}-hour time limit"
         elif signal["bearish_cross"]:
             reason = "Bearish EMA crossover"
         if reason:
@@ -406,7 +414,8 @@ def maybe_daily_summary(state):
         f"<i>{today} · UTC</i>\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "💼 <b>VIRTUAL ACCOUNT</b>\n"
-        f"Starting balance: €{STARTING_BALANCE_EUR:.2f}\n"
+        f"Bot: {BOT_ID} · {BOT_NAME}\n"
+        f"Starting balance: €{float(state.get('starting_balance_eur', STARTING_BALANCE_EUR)):.2f}\n"
         f"Current balance: <b>€{float(state['balance_eur']):.2f}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "📈 <b>TRADING ACTIVITY</b>\n"
