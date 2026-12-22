@@ -1,0 +1,36 @@
+name: Multi-bot paper simulation checks
+
+on:
+  push:
+    branches:
+      - multi-bot-paper-sim
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Validate JSON configuration and ledgers
+        run: |
+          python -m json.tool config/bots.json > /dev/null
+          python -m json.tool data/state.json > /dev/null
+          python -m json.tool data/bot2_state.json > /dev/null
+          python -m json.tool data/bot3_state.json > /dev/null
+      - name: Compile Python files
+        run: python -m py_compile bot.py multi_bot_runner.py tests/test_multi_bot.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
