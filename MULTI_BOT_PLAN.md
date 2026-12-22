@@ -15,6 +15,6 @@
 
 ## Before implementation
 - Confirm the current BOT 1 ledger is preserved byte-for-byte.
-- Decide whether BOT 2 and BOT 3 should each start with an independent virtual €100 balance or share a combined virtual balance. Do not silently assume either option.
+- Each bot starts with its own independent virtual balance of €100 (BOT 1, BOT 2, and BOT 3; €300 total simulated capital). Balances and ledgers remain isolated.
 - Add deterministic tests for entry/exit accounting, unique IDs, state isolation, and the guarantee that no real order endpoint is called.
 - Run syntax and test checks before enabling the new workflow.
