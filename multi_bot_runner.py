@@ -6,6 +6,7 @@ It never submits exchange orders.
 import json
 import logging
 import os
+import time
 
 import bot as engine
 
@@ -60,6 +61,7 @@ def run_profile(profile, available_symbols, pairs):
                 log.info("%s %s/EUR close: %.8g EUR", profile["id"], symbol, result["price"])
         except Exception as exc:
             log.warning("%s could not analyse %s: %s", profile["id"], symbol, exc)
+        time.sleep(0.35)
 
     if not analyses:
         log.warning("%s has no usable market data; ledger left unchanged", profile["id"])
