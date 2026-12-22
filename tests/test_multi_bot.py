@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import bot
 import multi_bot_runner
@@ -51,6 +52,43 @@ class MultiBotConfigurationTests(unittest.TestCase):
             finally:
                 bot.STATE_PATH = original_path
                 bot.STARTING_BALANCE_EUR = original_start
+
+    def test_open_alert_has_bot_prefix_and_real_line_breaks(self):
+        bot.BOT_ID = "BOT2"
+        bot.POSITION_FRACTION = 0.25
+        bot.STOP_PCT = 0.015
+        bot.TARGET_PCT = 0.03
+        state = {"balance_eur": 100.0, "positions": {}, "next_trade_id": 1}
+        signal = {
+            "price": 100.0,
+            "rsi": 60.0,
+            "trade_flow": {"buy_volume_eur": 50, "sell_volume_eur": 25,
+                           "trade_count": 5, "sample_minutes": 60,
+                           "buy_share_pct": 66.7},
+        }
+        with patch.object(bot, "send_telegram") as send:
+            bot.open_position(state, "BTC", signal)
+        message = send.call_args.args[0]
+        self.assertIn("BOT2-001", message)
+        self.assertIn("\n", message)
+        self.assertNotIn("\\n", message)
+        self.assertIn("SIMULATION ONLY", message)
+
+    def test_close_accounting_and_bot_prefixed_id(self):
+        bot.BOT_ID = "BOT3"
+        bot.FEE_RATE = 0.001
+        position = {
+            "trade_id": 1, "symbol": "BTC", "entry_price": 100.0,
+            "quantity": 0.1, "stake_eur": 10.0, "stop_price": 98.0,
+            "target_price": 104.0, "opened_at": bot.iso_now(), "entry_rsi": 60.0,
+        }
+        state = {"balance_eur": 100.0, "positions": {"BTC": position}, "trades": []}
+        with patch.object(bot, "send_telegram") as send:
+            bot.close_position(state, "BTC", position, 110.0, "Target reference reached")
+        self.assertAlmostEqual(state["balance_eur"], 100.979, places=3)
+        self.assertEqual(len(state["trades"]), 1)
+        self.assertNotIn("BTC", state["positions"])
+        self.assertIn("BOT3-001", send.call_args.args[0])
 
     def test_no_live_order_api_or_private_exchange_endpoint(self):
         source = Path("bot.py").read_text(encoding="utf-8").lower()
