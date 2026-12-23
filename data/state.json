@@ -1,7 +1,19 @@
 {
   "balance_eur": 99.0895,
   "starting_balance_eur": 100,
-  "positions": {},
+  "positions": {
+    "LINK": {
+      "trade_id": 2,
+      "symbol": "LINK",
+      "entry_price": 7.2225,
+      "quantity": 5.487822776047075,
+      "stake_eur": 39.6358,
+      "stop_price": 7.092495,
+      "target_price": 7.48251,
+      "opened_at": "2026-12-23T21:16:56.084911+00:00",
+      "entry_rsi": 55.03548820257051
+    }
+  },
   "trades": [
     {
       "symbol": "BNB",
@@ -24,5 +36,5 @@
   "last_daily_summary": "2026-12-23",
   "created_at": "2026-12-18T14:39:45.650006+00:00",
   "data_source": "Kraken public spot API",
-  "next_trade_id": 2
+  "next_trade_id": 3
 }

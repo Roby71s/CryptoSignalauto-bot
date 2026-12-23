@@ -2,10 +2,22 @@
   "bot_id": "BOT3",
   "balance_eur": 100,
   "starting_balance_eur": 100,
-  "positions": {},
+  "positions": {
+    "LINK": {
+      "trade_id": 1,
+      "symbol": "LINK",
+      "entry_price": 7.2225,
+      "quantity": 4.153686396677051,
+      "stake_eur": 30.0,
+      "stop_price": 7.07805,
+      "target_price": 7.5114,
+      "opened_at": "2026-12-23T21:17:07.876790+00:00",
+      "entry_rsi": 55.03548820257051
+    }
+  },
   "trades": [],
   "last_daily_summary": "2026-12-23",
   "created_at": "",
   "data_source": "Kraken public spot API",
-  "next_trade_id": 1
+  "next_trade_id": 2
 }
