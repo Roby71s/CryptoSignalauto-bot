@@ -16,7 +16,7 @@
     }
   },
   "trades": [],
-  "last_daily_summary": "2026-12-23",
+  "last_daily_summary": "2026-12-24",
   "created_at": "",
   "data_source": "Kraken public spot API",
   "next_trade_id": 2
