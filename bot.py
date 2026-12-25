@@ -244,6 +244,35 @@ def analyse(symbol, pair):
     }
 
 
+def send_telegram_bot_image(event_label):
+    """Post the bot's visual identifier before an opening or closing text update."""
+    token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or "@CryptoSignalauto"
+    if not token:
+        raise RuntimeError("Missing TELEGRAM_TOKEN GitHub secret")
+    bot_number = BOT_ID[-1]
+    names = {"1": "CONSERVATIVE", "2": "MOMENTUM", "3": "ACTIVE TRADER"}
+    caption = f"🤖 <b>{BOT_ID} · {names.get(bot_number, BOT_NAME.upper())}</b>\n{event_label}"
+    # wsrv.nl converts the repository's existing SVG artwork to PNG for Telegram photo delivery.
+    photo_url = (
+        "https://wsrv.nl/?url=raw.githubusercontent.com%2FRoby71s%2F"
+        f"CryptoSignalauto-bot%2Fmain%2Fassets%2Fbot{bot_number}.svg&output=png"
+    )
+    try:
+        response = SESSION.post(
+            f"https://api.telegram.org/bot{token}/sendPhoto",
+            json={"chat_id": chat_id, "photo": photo_url, "caption": caption, "parse_mode": "HTML"},
+            timeout=TIMEOUT,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get("ok"):
+            raise RuntimeError(f"Telegram photo API error: {payload}")
+    except Exception as exc:
+        # A decorative image failure must never interrupt the paper-simulation update.
+        log.warning("Could not post %s image for %s: %s", BOT_ID, event_label, exc)
+
+
 def send_telegram(message):
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or "@CryptoSignalauto"
@@ -326,6 +355,7 @@ def open_position(state, symbol, signal):
         "📡 Data source: Kraken public spot data\n"
         "🧪 <b>SIMULATION ONLY</b> · No real orders or money involved"
     )
+    send_telegram_bot_image("NEW PAPER SPOT TRADE")
     send_telegram(message)
     log.info("Opened paper position %s", symbol)
 
@@ -360,6 +390,7 @@ def close_position(state, symbol, position, exit_price, reason):
         f"{MAX_HOLD_HOURS}-hour time limit": f"The position reached the maximum holding period of {MAX_HOLD_HOURS} hours.",
         "Bearish EMA crossover": "The moving averages indicated a possible shift in momentum to the downside.",
     }.get(reason, "The position was closed according to the bot's automated rules.")
+    send_telegram_bot_image("PAPER TRADE CLOSED")
     send_telegram(
         f"{result_emoji} <b>{BOT_ID}-{trade_id:03d} · PAPER TRADE CLOSED</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
