@@ -251,8 +251,7 @@ def send_telegram_bot_image(event_label):
     if not token:
         raise RuntimeError("Missing TELEGRAM_TOKEN GitHub secret")
     bot_number = BOT_ID[-1]
-    names = {"1": "CONSERVATIVE", "2": "MOMENTUM", "3": "ACTIVE TRADER"}
-    caption = f"🤖 <b>{BOT_ID} · {names.get(bot_number, BOT_NAME.upper())}</b>\n{event_label}"
+    caption = f"🤖 <b>BOT {bot_number}</b>\n{event_label}"
     # wsrv.nl converts the repository's existing SVG artwork to PNG for Telegram photo delivery.
     photo_url = (
         "https://wsrv.nl/?url=raw.githubusercontent.com%2FRoby71s%2F"
@@ -323,9 +322,9 @@ def open_position(state, symbol, signal):
     )
     sample_text = f"Observation window: approximately {flow.get('sample_minutes', 0):.0f} minutes."
     message = (
-        f"🟢 <b>{BOT_ID}-{trade_id:03d} · NEW PAPER SPOT TRADE</b>\n"
+        f"🪙 <b>COIN: {symbol}/EUR</b>\n"
+        f"🟢 <b>BUY · NEW PAPER SPOT TRADE · {BOT_ID}-{trade_id:03d}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
-        f"🪙 <b>{symbol}/EUR</b> · Simulated buy\n"
         f"💶 <b>Entry price:</b> €{entry_price:.8g}\n"
         "The market price recorded when the simulated position was opened.\n"
         "━━━━━━━━━━━━━━━━━━\n"
@@ -392,9 +391,9 @@ def close_position(state, symbol, position, exit_price, reason):
     }.get(reason, "The position was closed according to the bot's automated rules.")
     send_telegram_bot_image("PAPER TRADE CLOSED")
     send_telegram(
-        f"{result_emoji} <b>{BOT_ID}-{trade_id:03d} · PAPER TRADE CLOSED</b>\n"
+        f"🪙 <b>COIN: {symbol}/EUR</b>\n"
+        f"{result_emoji} <b>SELL · PAPER TRADE CLOSED · {BOT_ID}-{trade_id:03d}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
-        f"🪙 <b>{symbol}/EUR</b>\n"
         f"• Entry price: €{entry_price:.8g}\n"
         f"• Exit price: €{exit_price:.8g}\n"
         f"• Closing reason: <b>{html.escape(reason)}</b>\n"
