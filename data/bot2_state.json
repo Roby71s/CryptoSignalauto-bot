@@ -1,7 +1,7 @@
 {
   "bot_id": "BOT2",
-  "balance_eur": 100,
-  "starting_balance_eur": 100,
+  "balance_eur": 1000,
+  "starting_balance_eur": 1000,
   "positions": {},
   "trades": [],
   "last_daily_summary": "2026-12-28",
