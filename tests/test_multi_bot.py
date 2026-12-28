@@ -18,7 +18,8 @@ class MultiBotConfigurationTests(unittest.TestCase):
             sum(item["starting_balance_eur"] for item in config["bots"]),
             config["total_virtual_capital_eur"],
         )
-        self.assertEqual(config["total_virtual_capital_eur"], 300)
+        self.assertEqual(config["total_virtual_capital_eur"], 3000)
+        self.assertTrue(all(item["starting_balance_eur"] == 1000 for item in config["bots"]))
 
     def test_profile_application_sets_distinct_parameters(self):
         config = multi_bot_runner.load_config()
@@ -27,7 +28,7 @@ class MultiBotConfigurationTests(unittest.TestCase):
         self.assertEqual(bot.BOT_ID, "BOT2")
         self.assertEqual(bot.EMA_FAST, 5)
         self.assertEqual(bot.EMA_SLOW, 13)
-        self.assertEqual(bot.STARTING_BALANCE_EUR, 100)
+        self.assertEqual(bot.STARTING_BALANCE_EUR, 1000)
         multi_bot_runner.apply_profile(profiles["BOT3"])
         self.assertEqual(bot.BOT_ID, "BOT3")
         self.assertEqual(bot.MAX_HOLD_HOURS, 18)
@@ -41,14 +42,14 @@ class MultiBotConfigurationTests(unittest.TestCase):
                 first = Path(folder) / "bot2.json"
                 second = Path(folder) / "bot3.json"
                 bot.STATE_PATH = str(first)
-                bot.STARTING_BALANCE_EUR = 100
+                bot.STARTING_BALANCE_EUR = 1000
                 state2 = bot.load_state()
-                state2["balance_eur"] = 91.25
+                state2["balance_eur"] = 991.25
                 bot.save_state(state2)
                 bot.STATE_PATH = str(second)
                 state3 = bot.load_state()
-                self.assertEqual(state3["balance_eur"], 100)
-                self.assertEqual(json.loads(first.read_text())["balance_eur"], 91.25)
+                self.assertEqual(state3["balance_eur"], 1000)
+                self.assertEqual(json.loads(first.read_text())["balance_eur"], 991.25)
             finally:
                 bot.STATE_PATH = original_path
                 bot.STARTING_BALANCE_EUR = original_start
@@ -58,7 +59,7 @@ class MultiBotConfigurationTests(unittest.TestCase):
         bot.POSITION_FRACTION = 0.25
         bot.STOP_PCT = 0.015
         bot.TARGET_PCT = 0.03
-        state = {"balance_eur": 100.0, "positions": {}, "next_trade_id": 1}
+        state = {"balance_eur": 1000.0, "positions": {}, "next_trade_id": 1}
         signal = {
             "price": 100.0,
             "rsi": 60.0,
@@ -66,13 +67,18 @@ class MultiBotConfigurationTests(unittest.TestCase):
                            "trade_count": 5, "sample_minutes": 60,
                            "buy_share_pct": 66.7},
         }
-        with patch.object(bot, "send_telegram") as send:
+        with patch.object(bot, "send_telegram"), patch.object(bot, "send_telegram_bot_image"):
             bot.open_position(state, "BTC", signal)
-        message = send.call_args.args[0]
+        message = None
+        # The detailed text is sent separately after the image.
+        with patch.object(bot, "send_telegram") as send, patch.object(bot, "send_telegram_bot_image"):
+            bot.open_position(state, "BTC", signal)
+            message = send.call_args.args[0]
         self.assertIn("BOT2-001", message)
         self.assertIn("\n", message)
         self.assertNotIn("\\n", message)
         self.assertIn("SIMULATION ONLY", message)
+        self.assertIn("COIN: BTC/EUR", message)
 
     def test_close_accounting_and_bot_prefixed_id(self):
         bot.BOT_ID = "BOT3"
@@ -82,10 +88,10 @@ class MultiBotConfigurationTests(unittest.TestCase):
             "quantity": 0.1, "stake_eur": 10.0, "stop_price": 98.0,
             "target_price": 104.0, "opened_at": bot.iso_now(), "entry_rsi": 60.0,
         }
-        state = {"balance_eur": 100.0, "positions": {"BTC": position}, "trades": []}
-        with patch.object(bot, "send_telegram") as send:
+        state = {"balance_eur": 1000.0, "positions": {"BTC": position}, "trades": []}
+        with patch.object(bot, "send_telegram") as send, patch.object(bot, "send_telegram_bot_image"):
             bot.close_position(state, "BTC", position, 110.0, "Target reference reached")
-        self.assertAlmostEqual(state["balance_eur"], 100.979, places=3)
+        self.assertAlmostEqual(state["balance_eur"], 1000.979, places=3)
         self.assertEqual(len(state["trades"]), 1)
         self.assertNotIn("BTC", state["positions"])
         self.assertIn("BOT3-001", send.call_args.args[0])
