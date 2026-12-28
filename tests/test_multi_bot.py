@@ -67,13 +67,10 @@ class MultiBotConfigurationTests(unittest.TestCase):
                            "trade_count": 5, "sample_minutes": 60,
                            "buy_share_pct": 66.7},
         }
-        with patch.object(bot, "send_telegram"), patch.object(bot, "send_telegram_bot_image"):
+        with patch.object(bot, "send_telegram") as send, patch.object(bot, "send_telegram_bot_image") as image:
             bot.open_position(state, "BTC", signal)
-        message = None
-        # The detailed text is sent separately after the image.
-        with patch.object(bot, "send_telegram") as send, patch.object(bot, "send_telegram_bot_image"):
-            bot.open_position(state, "BTC", signal)
-            message = send.call_args.args[0]
+        message = send.call_args.args[0]
+        image.assert_called_once_with("NEW PAPER SPOT TRADE")
         self.assertIn("BOT2-001", message)
         self.assertIn("\n", message)
         self.assertNotIn("\\n", message)
