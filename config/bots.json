@@ -8,7 +8,7 @@
       "id": "BOT1",
       "name": "Conservative",
       "color": "green",
-      "starting_balance_eur": 100,
+      "starting_balance_eur": 1000,
       "state_path": "data/state.json",
       "strategy": {
         "candle_interval_minutes": 60,
@@ -30,7 +30,7 @@
       "id": "BOT2",
       "name": "Momentum",
       "color": "blue",
-      "starting_balance_eur": 100,
+      "starting_balance_eur": 1000,
       "state_path": "data/bot2_state.json",
       "strategy": {
         "candle_interval_minutes": 60,
@@ -52,7 +52,7 @@
       "id": "BOT3",
       "name": "Active Trader",
       "color": "orange",
-      "starting_balance_eur": 100,
+      "starting_balance_eur": 1000,
       "state_path": "data/bot3_state.json",
       "strategy": {
         "candle_interval_minutes": 60,
@@ -71,5 +71,5 @@
       }
     }
   ],
-  "total_virtual_capital_eur": 300
+  "total_virtual_capital_eur": 3000
 }
