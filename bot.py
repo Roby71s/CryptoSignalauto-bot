@@ -1,3 +1,4 @@
+import base64
 import html
 import json
 import logging
@@ -245,28 +246,28 @@ def analyse(symbol, pair):
 
 
 def send_telegram_bot_image(event_label):
-    """Post the bot's visual identifier before an opening or closing text update."""
+    """Upload the bot's local PNG artwork directly to Telegram."""
     token = os.environ.get("TELEGRAM_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or "@CryptoSignalauto"
     if not token:
         raise RuntimeError("Missing TELEGRAM_TOKEN GitHub secret")
     bot_number = BOT_ID[-1]
-    caption = f"🤖 <b>BOT {bot_number}</b>\n{event_label}"
-    # wsrv.nl converts the repository's existing SVG artwork to PNG for Telegram photo delivery.
-    photo_url = (
-        "https://wsrv.nl/?url=raw.githubusercontent.com%2FRoby71s%2F"
-        f"CryptoSignalauto-bot%2Fmain%2Fassets%2Fbot{bot_number}.svg&output=png"
-    )
+    caption = f"🤖 <b>BOT {bot_number}</b>\\n{event_label}"
+    image_path = os.path.join("assets", f"bot{bot_number}.png.b64")
     try:
+        with open(image_path, "r", encoding="ascii") as image_file:
+            photo_bytes = base64.b64decode(image_file.read())
         response = SESSION.post(
             f"https://api.telegram.org/bot{token}/sendPhoto",
-            json={"chat_id": chat_id, "photo": photo_url, "caption": caption, "parse_mode": "HTML"},
+            data={"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"},
+            files={"photo": (f"bot{bot_number}.png", photo_bytes, "image/png")},
             timeout=TIMEOUT,
         )
         response.raise_for_status()
         payload = response.json()
         if not payload.get("ok"):
             raise RuntimeError(f"Telegram photo API error: {payload}")
+        log.info("Posted BOT %s image for %s", bot_number, event_label)
     except Exception as exc:
         # A decorative image failure must never interrupt the paper-simulation update.
         log.warning("Could not post %s image for %s: %s", BOT_ID, event_label, exc)
