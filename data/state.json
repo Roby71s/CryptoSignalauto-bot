@@ -1,19 +1,7 @@
 {
-  "balance_eur": 1000.489,
+  "balance_eur": 991.9146,
   "starting_balance_eur": 1000,
-  "positions": {
-    "SOL": {
-      "trade_id": 3,
-      "symbol": "SOL",
-      "entry_price": 56.57,
-      "quantity": 7.07434329149726,
-      "stake_eur": 400.1956,
-      "stop_price": 55.55174,
-      "target_price": 58.60652,
-      "opened_at": "2026-12-30T06:05:25.748706+00:00",
-      "entry_rsi": 62.408759124087574
-    }
-  },
+  "positions": {},
   "trades": [
     {
       "symbol": "BNB",
@@ -48,6 +36,23 @@
       "gross_pnl_eur": 1.4803,
       "fees_eur": 0.0808,
       "net_pnl_eur": 1.3995
+    },
+    {
+      "trade_id": 3,
+      "symbol": "SOL",
+      "entry_price": 56.57,
+      "quantity": 7.07434329149726,
+      "stake_eur": 400.1956,
+      "stop_price": 55.55174,
+      "target_price": 58.60652,
+      "opened_at": "2026-12-30T06:05:25.748706+00:00",
+      "entry_rsi": 62.408759124087574,
+      "exit_price": 55.47,
+      "closed_at": "2026-12-30T21:15:40.179249+00:00",
+      "reason": "Stop reference reached",
+      "gross_pnl_eur": -7.7818,
+      "fees_eur": 0.7926,
+      "net_pnl_eur": -8.5744
     }
   ],
   "last_daily_summary": "2026-12-30",
