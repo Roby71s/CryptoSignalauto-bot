@@ -2,10 +2,22 @@
   "bot_id": "BOT2",
   "balance_eur": 1000,
   "starting_balance_eur": 1000,
-  "positions": {},
+  "positions": {
+    "BTC": {
+      "trade_id": 1,
+      "symbol": "BTC",
+      "entry_price": 45752.7,
+      "quantity": 0.005464158399395009,
+      "stake_eur": 250.0,
+      "stop_price": 45066.409499999994,
+      "target_price": 47125.280999999995,
+      "opened_at": "2026-12-30T06:05:33.188365+00:00",
+      "entry_rsi": 63.90057790495425
+    }
+  },
   "trades": [],
-  "last_daily_summary": "2026-12-29",
+  "last_daily_summary": "2026-12-30",
   "created_at": "",
   "data_source": "Kraken public spot API",
-  "next_trade_id": 1
+  "next_trade_id": 2
 }
