@@ -1,20 +1,8 @@
 {
   "bot_id": "BOT3",
-  "balance_eur": 1001.0593,
+  "balance_eur": 1005.6561,
   "starting_balance_eur": 1000,
-  "positions": {
-    "SOL": {
-      "trade_id": 2,
-      "symbol": "SOL",
-      "entry_price": 56.57,
-      "quantity": 5.308781863178363,
-      "stake_eur": 300.31779,
-      "stop_price": 55.4386,
-      "target_price": 58.8328,
-      "opened_at": "2026-12-30T06:05:40.316144+00:00",
-      "entry_rsi": 62.408759124087574
-    }
-  },
+  "positions": {},
   "trades": [
     {
       "trade_id": 1,
@@ -32,9 +20,26 @@
       "gross_pnl_eur": 1.1204,
       "fees_eur": 0.0611,
       "net_pnl_eur": 1.0593
+    },
+    {
+      "trade_id": 2,
+      "symbol": "SOL",
+      "entry_price": 56.57,
+      "quantity": 5.308781863178363,
+      "stake_eur": 300.31779,
+      "stop_price": 55.4386,
+      "target_price": 58.8328,
+      "opened_at": "2026-12-30T06:05:40.316144+00:00",
+      "entry_rsi": 62.408759124087574,
+      "exit_price": 57.55,
+      "closed_at": "2026-12-31T02:32:45.100912+00:00",
+      "reason": "18.0-hour time limit",
+      "gross_pnl_eur": 5.2026,
+      "fees_eur": 0.6058,
+      "net_pnl_eur": 4.5968
     }
   ],
-  "last_daily_summary": "2026-12-30",
+  "last_daily_summary": "2026-12-31",
   "created_at": "",
   "data_source": "Kraken public spot API",
   "next_trade_id": 3
