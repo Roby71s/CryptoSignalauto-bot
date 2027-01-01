@@ -39,7 +39,7 @@
       "net_pnl_eur": 4.5968
     }
   ],
-  "last_daily_summary": "2026-12-31",
+  "last_daily_summary": "2027-01-01",
   "created_at": "",
   "data_source": "Kraken public spot API",
   "next_trade_id": 3
